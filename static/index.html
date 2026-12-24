@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FP&A Copilot</title><script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--ink:#14213d;--teal:#0f766e;--red:#b42318;--mute:#64748b}
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav{position:fixed;inset:0 auto 0 0;width:210px;background:var(--ink);padding:22px 12px;color:#fff}
+nav b{font-size:19px;display:block;margin:0 10px 22px}nav a{display:block;color:#cbd5e1;text-decoration:none;padding:10px;border-radius:8px;transition:.2s}
+nav a:hover{background:#22335c;transform:translateX(4px)}nav a.on{background:var(--teal);color:#fff}
+main{margin-left:210px;padding:24px}#status{color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:8px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #16a34a22}}
+@keyframes in{from{opacity:0;transform:translateY(14px)}}
+.page{display:none}.page.on{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+section{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 10px #14213d12;min-width:0;overflow-x:auto;animation:in .45s both}
+.wide{grid-column:1/-1}h2{font-size:16px;margin:0 0 12px}
+.kpis{grid-column:1/-1;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.kpis b{display:block;font-size:30px}
+table{width:100%;border-collapse:collapse}td{padding:7px 5px;border-bottom:1px solid #e8edf3}
+tr.new{animation:flash 1.5s}@keyframes flash{from{background:#99f6e4}}
+.meter{margin:12px 0}.meter div{height:10px;background:#e2e8f0;border-radius:9px;overflow:hidden}.meter i{display:block;height:100%;background:var(--teal);transition:width 1s}.meter .bad i{background:var(--red)}
+input,textarea,button{font:inherit;padding:9px 12px;margin:6px 6px 0 0;border:1px solid #cbd5e1;border-radius:8px}input,textarea{width:100%}
+button{background:var(--ink);color:#fff;cursor:pointer;transition:.2s}button:hover{transform:translateY(-2px)}button:disabled{opacity:.5}
+#answer,#reviews p{white-space:pre-wrap}
+@media(max-width:760px){nav{position:static;width:auto;display:flex;flex-wrap:wrap;gap:4px}main{margin:0;padding:14px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:radial-gradient(circle at 80% 0,#99f6e455,transparent 40%),radial-gradient(circle at 20% 100%,#c7d2fe66,transparent 45%),#eef2f6;background-attachment:fixed}
+nav{background:linear-gradient(180deg,#0b1026,#14213d 60%,#115e59)}section{transition:transform .25s,box-shadow .25s}section:hover{transform:translateY(-3px);box-shadow:0 14px 34px #14213d22}
+.kpis section{border-top:4px solid var(--teal)}
+body.dark{--ink:#e2e8f0;--mute:#94a3b8;background:#0b1026}.dark section{background:#151d3b}.dark td{border-color:#2a355c}.dark button{background:#0f766e}.dark input,.dark textarea{background:#0b1026;color:#e2e8f0;border-color:#2a355c}
+</style></head><body>
+<nav><b>FP&A Copilot</b><a href="#overview">Overview</a><a href="#departments">Departments</a><a href="#reviews-page">Reviews</a><a href="#analyst">AI Analyst</a><a href="#documents">Documents</a><a href="#data">Transactions</a><a href="#whatif">What-if</a><p id="who"></p><button id="theme">Dark mode</button><button id="out">Log out</button></nav>
+<main><p><span class="dot"></span><span id="status">Loading…</span></p>
+<div class="page" id="p-overview"><div class="kpis"><section>Budget<b id="kb">–</b></section><section>Spent<b id="ks">–</b></section><section>Forecast<b id="kf">–</b></section><section>Variance<b id="kv">–</b></section></div>
+<section><h2>Budget and forecast</h2><canvas id="bars"></canvas></section><section><h2>Daily spend</h2><canvas id="days"></canvas></section></div>
+<div class="page" id="p-departments"><section><h2>Forecast used of budget</h2><div id="meters"></div><a href="/report.csv">Download variance report</a></section><section><h2>Share of spend</h2><canvas id="pie"></canvas></section><section class="wide"><h2>Department detail</h2><table id="rows"></table></section></div>
+<div class="page" id="p-reviews-page"><section class="wide"><h2>Overspend reviews</h2><button id="inv">Investigate next overspend</button><p id="rmsg">Needs the admin token from the Transactions page.</p><div id="reviews"></div></section></div>
+<div class="page" id="p-analyst"><section><h2>Ask the AI analyst</h2><input id="q" maxlength="300" placeholder="Any unusual spend? What does policy require?"><button id="go">Ask</button><p id="answer"></p><small id="steps"></small></section><section><h2>Recent questions</h2><div id="chats"></div></section></div>
+<div class="page" id="p-documents"><section class="wide"><h2>Knowledge documents</h2><table id="docs"></table><input id="doc" type="file" accept=".pdf,.txt,.md"><button id="up">Upload and index</button><p id="dmsg">Needs the admin token from the Transactions page.</p></section></div>
+<div class="page" id="p-whatif"><section><h2>What-if simulator</h2><p>Cut each department’s remaining spend and see the month-end result.</p><div id="sliders"></div><h2 id="saved"></h2></section><section><h2>Current and simulated forecast</h2><canvas id="wi"></canvas></section></div>
+<div class="page" id="p-data"><section><h2>Latest transactions</h2><table id="feed"></table><h2>Unusual transactions</h2><table id="odd"></table></section>
+<section><h2>Admin</h2><input id="token" type="password" placeholder="Admin token"><button id="live">Start live demo</button><p>Live demo writes a small random transaction (note “live-demo”) to your database every 4 seconds.</p><textarea id="csv" rows="4" placeholder="date,dept,amount,note"></textarea><input id="file" type="file" accept=".csv"><button id="imp">Import CSV</button><p id="msg"></p></section></div></main>
+<script>
+const $=id=>document.getElementById(id),money=n=>'$'+Math.round(n).toLocaleString('en-US'),pct=v=>(v>0?'+':'')+v.toFixed(1)+'%';
+const add=(p,tag,text)=>{const e=document.createElement(tag);e.textContent=text;p.append(e);return e};
+function route(){let n=location.hash.slice(1);if(!$('p-'+n))n='overview';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+n));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+n))}
+addEventListener('hashchange',route);route();
+const seen={};
+function table(id,rows,empty){const old=seen[id];seen[id]=new Set();$(id).replaceChildren();(rows.length?rows:[[empty]]).forEach(c=>{const r=$(id).insertRow(),k=c.join('|');seen[id].add(k);if(old&&!old.has(k))r.className='new';c.forEach(v=>r.insertCell().textContent=v)})}
+function count(id,to,fmt){const el=$(id),from=el.v||0,t0=performance.now();el.v=to;(function step(t){const p=Math.min(Math.max((t-t0)/800,0),1);el.textContent=fmt(from+(to-from)*p);if(p<1&&el.v===to)requestAnimationFrame(step)})(t0)}
+const chart=(id,type,sets)=>window.Chart&&new Chart($(id),{type,data:{labels:[],datasets:sets},options:{animation:{duration:900}}});
+const bars=chart('bars','bar',[{label:'Budget',data:[],backgroundColor:'#cbd5e1',borderRadius:6},{label:'Forecast',data:[],backgroundColor:'#0f766e',borderRadius:6}]),
+days=chart('days','line',[{label:'Spend',data:[],borderColor:'#14213d',backgroundColor:'#0f766e33',fill:true,tension:.35}]),
+pie=chart('pie','doughnut',[{data:[],backgroundColor:['#14213d','#0f766e','#d97706','#7c3aed','#0284c7']}]);
+const draw=(c,l,...d)=>{if(!c)return;c.data.labels=l;d.forEach((x,i)=>c.data.datasets[i].data=x);c.update()};
+async function call(url,opt){const r=await fetch(url,opt),d=await r.json();if(r.status===401&&d.detail==='Please log in.')location.href='/login';if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Check the input.');return d}
+const admin=()=>({'x-admin-token':$('token').value});
+const post=(url,body)=>call(url,{method:'POST',headers:{'Content-Type':'application/json',...admin()},body:JSON.stringify(body)});
+const wi=chart('wi','bar',[{label:'Current',data:[],backgroundColor:'#94a3b8',borderRadius:6},{label:'Simulated',data:[],backgroundColor:'#14b8a6',borderRadius:6}]);
+function whatif(){const R=window.rows||[];R.forEach((r,i)=>{if($('sliders').children[i])return;const l=add($('sliders'),'label',r.dept+': ');l.style.display='block';const o=add(l,'b','0%'),s=add(l,'input','');s.type='range';s.max=50;s.value=0;s.oninput=()=>{o.textContent=s.value+'%';whatif()}});
+const sim=R.map((r,i)=>r.forecast-(r.forecast-r.spent)*$('sliders').children[i].querySelector('input').value/100);$('saved').textContent='Projected saving: '+money(R.reduce((a,r,i)=>a+r.forecast-sim[i],0));draw(wi,R.map(r=>r.dept),R.map(r=>r.forecast),sim)}
+$('out').onclick=async()=>{await fetch('/auth/logout',{method:'POST'});location.href='/login'};
+const theme=d=>{document.body.classList.toggle('dark',d);$('theme').textContent=d?'Light mode':'Dark mode';if(window.Chart){Chart.defaults.color=d?'#cbd5e1':'#475569';Object.values(Chart.instances).forEach(c=>c.update())}};
+$('theme').onclick=()=>{const d=!document.body.classList.contains('dark');localStorage.theme=d?'dark':'';theme(d)};theme(localStorage.theme==='dark');
+fetch('/auth/me').then(async r=>{if(!r.ok)return location.href='/login';$('who').textContent='Signed in: '+(await r.json()).username});
+let last='';
+async function load(){try{const d=await call('/data'),R=d.rows,sum=k=>R.reduce((a,r)=>a+r[k],0);
+$('status').textContent='Live · '+d.month+' · '+Math.round(d.progress*100)+'% of month · updated '+new Date().toLocaleTimeString();
+const now=JSON.stringify(d);if(now===last)return;last=now;
+count('kb',sum('budget'),money);count('ks',sum('spent'),money);count('kf',sum('forecast'),money);const v=(sum('forecast')/sum('budget')-1)*100;count('kv',v,pct);$('kv').style.color=v>0?'var(--red)':'var(--teal)';
+table('rows',R.map(r=>[r.dept,money(r.spent),money(r.forecast),pct(r.variance_pct),r.variance_pct>10?'CFO review':r.variance_pct>5?'Explain in 3 days':'On track']),'No budgets');
+R.forEach((r,i)=>{let m=$('meters').children[i];if(!m){m=add($('meters'),'div','');m.className='meter';add(m,'span','');add(add(m,'div',''),'i','')}const p=r.forecast/r.budget*100;m.children[0].textContent=r.dept+' · '+Math.round(p)+'%';m.children[1].className=p>105?'bad':'';m.children[1].firstChild.style.width=Math.min(p,100)+'%'});
+table('odd',d.anomalies.map(t=>[t.date,t.dept,money(t.amount),t.note]),'Nothing unusual');table('feed',d.feed.map(t=>[t.date,t.dept,money(t.amount),t.note]),'No transactions');
+const chats=d.chats.filter(c=>c.answer),key=JSON.stringify(chats);if($('chats').k!==key){$('chats').k=key;$('chats').replaceChildren();chats.forEach(c=>{const e=add($('chats'),'details','');add(e,'summary',c.question);add(e,'p',c.answer)})}
+const names=R.map(r=>r.dept);draw(bars,names,R.map(r=>r.budget),R.map(r=>r.forecast));draw(pie,names,R.map(r=>r.spent));draw(days,d.daily.map(x=>x[0].slice(8)),d.daily.map(x=>x[1]));window.depts=names;window.rows=R;whatif()}catch(e){$('status').textContent=e.message}}
+async function reviews(){const list=await call('/reviews');$('reviews').replaceChildren();list.forEach(r=>{const box=add($('reviews'),'div','');add(box,'h3',r.dept+' +'+r.variance_pct+'% ('+r.status+')');add(box,'p',r.draft);add(box,'small','Agent steps: '+r.steps);if(r.comment)add(box,'p','Reviewer: '+r.comment);
+if(r.status==='pending'){const c=add(box,'input','');c.placeholder='Comment (needed to reject)';['approved','rejected'].forEach(s=>{add(box,'button',s==='approved'?'Approve':'Reject').onclick=async()=>{if(s==='rejected'&&!c.value.trim()){$('rmsg').textContent='Write why you are rejecting.';return}try{await post('/reviews/'+r.id,{status:s,comment:c.value});$('rmsg').textContent='Saved';reviews()}catch(e){$('rmsg').textContent=e.message}}})}})}
+const docs=async()=>table('docs',(await call('/documents')).map(d=>[d.source,d.chunks+' chunks']),'Only built-in policy');
+$('inv').onclick=async()=>{$('inv').disabled=true;$('rmsg').textContent='Agent is investigating…';try{const d=await post('/investigate',{});$('rmsg').textContent='Draft ready for '+d.dept;await reviews()}catch(e){$('rmsg').textContent=e.message}$('inv').disabled=false};
+$('go').onclick=async()=>{$('go').disabled=true;$('answer').textContent='Analysing…';$('steps').textContent='';try{const d=await post('/ask',{text:$('q').value});$('answer').textContent=d.answer;$('steps').textContent='Agent steps: '+d.steps.join(' → ');load()}catch(e){$('answer').textContent=e.message}$('go').disabled=false};
+$('up').onclick=async()=>{const f=$('doc').files[0];if(!f)return;$('dmsg').textContent='Indexing…';try{const d=await call('/documents?name='+encodeURIComponent(f.name),{method:'POST',headers:admin(),body:f});$('dmsg').textContent='Indexed '+d.chunks+' chunks';docs()}catch(e){$('dmsg').textContent=e.message}};
+$('file').onchange=async()=>{if($('file').files[0])$('csv').value=await $('file').files[0].text()};
+$('imp').onclick=async()=>{try{const d=await post('/import',{csv:$('csv').value});$('msg').textContent='Added '+d.added+' rows';load()}catch(e){$('msg').textContent=e.message}};
+let timer;const stop=()=>{clearInterval(timer);timer=0;$('live').textContent='Start live demo'};
+$('live').onclick=()=>{if(timer)return stop();$('live').textContent='Stop live demo';const tick=async()=>{const n=window.depts||[],now=new Date(),day=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+try{await post('/import',{csv:'date,dept,amount,note\n'+day+','+n[Math.floor(Math.random()*n.length)]+','+(200+Math.floor(Math.random()*900))+',live-demo'});$('msg').textContent='Live demo running';load()}catch(e){$('msg').textContent=e.message;stop()}};tick();timer=setInterval(tick,4000)};
+reviews().catch(e=>$('rmsg').textContent=e.message);docs().catch(e=>$('dmsg').textContent=e.message);load();setInterval(()=>document.hidden||load(),3000);
+</script></body></html>
