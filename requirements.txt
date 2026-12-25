@@ -3,4 +3,3 @@ uvicorn
 httpx
 psycopg[binary]
 pypdf
-fastembed

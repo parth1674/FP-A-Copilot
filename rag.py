@@ -1,7 +1,7 @@
 """Chunking, embeddings and hybrid (keyword + meaning) search."""
-import io, logging, math, re
+import io, logging, math, os, re
 from collections import Counter
-from functools import lru_cache
+import httpx
 from pypdf import PdfReader
 
 def extract(name, data):
@@ -13,13 +13,17 @@ def chunk(text, size=120, overlap=30):
     w = text.split()
     return [" ".join(w[i:i + size]) for i in range(0, max(len(w) - overlap, 1), size - overlap) if w]
 
-@lru_cache(maxsize=1)
-def model():
-    from fastembed import TextEmbedding
-    return TextEmbedding("BAAI/bge-small-en-v1.5")  # downloads once, runs locally, no key
-
 def embed(texts):
-    return [[float(x) for x in v] for v in model().embed(list(texts))]
+    """Gemini embedding API, so the server needs no local model."""
+    texts, out = list(texts), []
+    for i in range(0, len(texts), 100):
+        r = httpx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents",
+                       headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=30,
+                       json={"requests": [{"model": "models/gemini-embedding-001", "outputDimensionality": 768,
+                                           "content": {"parts": [{"text": t}]}} for t in texts[i:i + 100]]})
+        r.raise_for_status()
+        out += [e["values"] for e in r.json()["embeddings"]]
+    return out
 
 words = lambda t: re.findall(r"[a-z0-9]+", t.lower())
 
