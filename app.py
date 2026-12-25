@@ -199,6 +199,14 @@ def check_admin(given):
     if not token or not hmac.compare_digest(given.encode(), token.encode()):
         raise HTTPException(401, "Wrong admin token.")
 
+def demo_mode():
+    return env("DEMO_MODE").lower() == "true"
+
+def check_reviewer(given):
+    """In demo mode any logged-in visitor may run and decide reviews."""
+    if not demo_mode():
+        check_admin(given)
+
 @app.get("/documents")
 def documents():
     return db("select source, count(*) as chunks from chunks group by source order by source")
@@ -233,13 +241,16 @@ def reviews():
 @app.post("/investigate")
 def investigate(x_admin_token: str = Header("")):
     """Draft an explanation for the worst overspend that still needs one."""
-    check_admin(x_admin_token)
+    check_reviewer(x_admin_token)
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    if db("select count(*) as n from reviews where created_at >= %s", (since,))[0]["n"] >= 30:
+        raise HTTPException(429, "Daily review limit reached. Try again tomorrow.")
     _, tx = load()
     month = tx[0]["date"][:7] if tx else ""
     old = db("select dept, status, comment, draft from reviews where month = %s order by id", (month,))
     latest = {r["dept"]: r for r in old}
     open_rows = [r for r in get_variance() if r["variance_pct"] > 5
-                 and latest.get(r["dept"], {}).get("status") not in ("pending", "approved")]
+                 and latest.get(r["dept"], {}).get("status") not in (("pending",) if demo_mode() else ("pending", "approved"))]
     if not open_rows:
         raise HTTPException(404, "No department needs a new explanation.")
     row = max(open_rows, key=lambda r: r["variance_pct"])
@@ -247,7 +258,7 @@ def investigate(x_admin_token: str = Header("")):
             "anomalies and the variance policy. Draft an explanation with: cause, evidence, policy action, next step. "
             "Do not invent reasons the data does not show.")
     previous = latest.get(row["dept"])
-    if previous:
+    if previous and previous["status"] == "rejected":
         task += f" A reviewer rejected the last draft with this comment: {previous['comment']}"
     out = agent(task)
     db("insert into reviews (month, dept, variance_pct, draft, steps) values (%s, %s, %s, %s, %s)",
@@ -256,7 +267,7 @@ def investigate(x_admin_token: str = Header("")):
 
 @app.post("/reviews/{review_id}")
 def decide(review_id: int, d: Decision, x_admin_token: str = Header("")):
-    check_admin(x_admin_token)
+    check_reviewer(x_admin_token)
     done = db("update reviews set status = %s, comment = %s where id = %s and status = 'pending' returning id",
               (d.status, d.comment, review_id))
     if not done:
